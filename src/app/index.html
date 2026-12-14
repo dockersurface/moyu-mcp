@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Doc Inspector</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app" class="shell">
+      <header class="topbar">
+        <div class="tabs" role="tablist">
+          <button class="tab-btn active" data-tab="weread" role="tab" title="Remote document view">VIEW</button>
+          <button class="tab-btn" data-tab="shelf" role="tab" title="Synced index &amp; annotations">INDEX</button>
+          <button class="tab-btn" data-tab="local" role="tab" title="Local TXT / MD / EPUB buffer">LOCAL</button>
+          <button class="tab-btn" data-tab="feeds" role="tab" title="Tech stream (GitHub / HN / V2EX / RSS)">STREAM</button>
+        </div>
+        <div class="topbar-actions">
+          <button id="btn-cycle-textmask" class="ghost-btn" title="Text disguise (// Comment / Chameleon AST / Git Diff / Log / Raw)">FMT://</button>
+          <button id="btn-cycle-filter" class="ghost-btn" title="Viewport filter (dim / mono / raw)">FLT:DIM</button>
+          <button id="btn-cycle-automask" class="ghost-btn" title="Auto-mask when cursor leaves panel">AUTO:LOG</button>
+          <button id="btn-toggle-toolbar" class="ghost-btn" title="Toggle configuration bar">CFG</button>
+          <button id="btn-boss" class="ghost-btn" title="Toggle watcher output (Esc / Alt+B)">OUT</button>
+        </div>
+      </header>
+
+      <!-- Global runtime preferences drawer (shown when CFG is open) -->
+      <div id="global-cfg" class="global-cfg hidden">
+        <div class="input-row">
+          <span class="cfg-label">Metrics</span>
+          <input id="stock-symbols-input" type="text" placeholder="sh000001,sz399006,hk00700,usNVDA" spellcheck="false" />
+          <button id="btn-stocks-refresh" class="mini-btn" title="Poll disguised stock metrics">Poll</button>
+          <button id="btn-stocks-toggle" class="mini-btn" title="Show/hide bottom telemetry bar">Bar:On</button>
+          <button id="btn-idle-cycle" class="mini-btn" title="Auto-lock to build output after idle timeout">Idle:45s</button>
+        </div>
+      </div>
+
+      <div id="toast" class="toast hidden" role="status"></div>
+
+      <!-- Tab 1: Remote Web View -->
+      <section id="panel-weread" class="panel active">
+        <div id="subbar-weread" class="subbar hidden">
+          <div class="subbar-row wrap">
+            <button id="btn-wr-shelf" class="mini-btn" title="Open shelf">Shelf</button>
+            <button id="btn-wr-home" class="mini-btn" title="Open root">Root</button>
+            <button id="btn-wr-reload" class="mini-btn" title="Reload view">Reload</button>
+            <button id="btn-wr-external" class="mini-btn" title="Open in external browser">Ext ↗</button>
+            <label class="range-label" title="Viewport opacity">
+              <span>Alpha <strong id="wr-opacity-val">78%</strong></span>
+              <input id="wr-opacity-range" type="range" min="25" max="100" value="78" />
+            </label>
+          </div>
+          <div class="input-row">
+            <input id="wr-url-input" type="url" placeholder="https://weread.qq.com/web/..." spellcheck="false" />
+            <button id="btn-wr-go" class="mini-btn">Go</button>
+            <button id="btn-wr-bookmark" class="mini-btn">+Pin</button>
+          </div>
+          <div id="wr-pin-row" class="input-row hidden">
+            <input id="wr-pin-title" type="text" placeholder="Pin label (e.g. doc)" spellcheck="false" />
+            <button id="btn-wr-pin-save" class="mini-btn">Save</button>
+            <button id="btn-wr-pin-cancel" class="mini-btn">Cancel</button>
+          </div>
+          <div id="wr-bookmarks" class="bookmark-list"></div>
+        </div>
+        <div class="frame-wrap">
+          <iframe
+            id="weread-frame"
+            class="weread-frame filter-dark"
+            src="about:blank"
+            referrerpolicy="no-referrer-when-downgrade"
+            allow="clipboard-read; clipboard-write"
+          ></iframe>
+        </div>
+      </section>
+
+      <!-- Tab 2: Synced Index & Annotations -->
+      <section id="panel-shelf" class="panel">
+        <div id="subbar-shelf" class="subbar hidden">
+          <div class="subbar-row wrap">
+            <button id="btn-shelf-sync" class="mini-btn">Sync</button>
+            <button id="btn-cookie-toggle" class="mini-btn">Auth</button>
+            <button id="btn-toggle-covers" class="mini-btn">Thumb:Off</button>
+            <input id="shelf-search" class="inline-search" type="search" placeholder="Filter index..." />
+          </div>
+          <div id="cookie-panel" class="drawer hidden">
+            <div class="guide-box">
+              Session cookie saved locally in <code>secrets.json</code> (never exposed to model). Copy <code>Cookie</code> header from browser DevTools on <code>weread.qq.com</code>:
+            </div>
+            <div class="input-row">
+              <input id="cookie-input" type="password" placeholder="wr_vid=...; wr_skey=..." spellcheck="false" />
+              <button id="btn-cookie-save" class="mini-btn">Save</button>
+              <button id="btn-cookie-clear" class="mini-btn">Clear</button>
+            </div>
+          </div>
+        </div>
+        <div id="shelf-body" class="scroll-area">
+          <div id="shelf-list" class="doc-list"></div>
+          <div id="notes-view" class="notes-view hidden">
+            <div class="notes-header">
+              <button id="btn-notes-back" class="mini-btn">← index</button>
+              <span id="notes-title" class="notes-title"></span>
+              <button id="btn-notes-copy" class="mini-btn">Copy MD</button>
+            </div>
+            <div id="notes-content" class="notes-content"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 3: Local TXT / MD / EPUB Buffer -->
+      <section id="panel-local" class="panel">
+        <div id="subbar-local" class="subbar hidden">
+          <div class="input-row">
+            <input id="local-path-input" type="text" placeholder="/path/to/book.epub or drop file onto panel" spellcheck="false" />
+            <button id="btn-local-import" class="mini-btn" title="Load from disk path">Load</button>
+            <button id="btn-local-browse" class="mini-btn" title="Pick or drop local .epub / .txt / .md">Browse</button>
+            <input id="local-file-picker" type="file" accept=".epub,.txt,.md" class="hidden" />
+          </div>
+          <div class="subbar-row wrap">
+            <select id="local-book-select" class="select-input" title="Active buffer"></select>
+            <select id="local-chapter-select" class="select-input" title="Jump to section"></select>
+            <button id="btn-font-dec" class="mini-btn" title="Decrease font size">A-</button>
+            <button id="btn-font-inc" class="mini-btn" title="Increase font size">A+</button>
+            <button id="btn-local-del" class="mini-btn" title="Unload buffer">Unload</button>
+          </div>
+        </div>
+        <div id="local-reader-body" class="scroll-area local-text">
+          <div class="empty-state">// No buffer loaded. Drop a local EPUB / TXT / MD file or toggle CFG.</div>
+        </div>
+        <footer class="local-footer">
+          <span id="local-status-meta" class="status-meta" title="Current buffer &amp; section">buffer://idle</span>
+          <div class="status-right">
+            <div id="local-jump-box" class="jump-inline hidden">
+              <input id="local-jump-input" class="jump-input" type="text" placeholder="0-100%" spellcheck="false" />
+              <button id="btn-local-jump-go" class="status-nav-btn" title="Jump to percentage (e.g. 35%) or @offset">Go</button>
+            </div>
+            <button id="local-progress" class="progress-btn" title="Click to jump to % or @offset">UTF-8 · 0.0%</button>
+            <button id="btn-local-prev" class="status-nav-btn" title="Previous segment (← / K)">‹ Prev</button>
+            <button id="btn-local-next" class="status-nav-btn" title="Next segment (→ / J)">Next ›</button>
+          </div>
+        </footer>
+      </section>
+
+      <!-- Tab 4: Disguised Tech & RSS Stream -->
+      <section id="panel-feeds" class="panel">
+        <div id="subbar-feeds" class="subbar hidden">
+          <div class="subbar-row wrap">
+            <button class="mini-btn feed-src-btn active" data-source="github">GitHub</button>
+            <button class="mini-btn feed-src-btn" data-source="hn">HN</button>
+            <button class="mini-btn feed-src-btn" data-source="v2ex">V2EX</button>
+            <button class="mini-btn feed-src-btn" data-source="custom">RSS</button>
+            <button id="btn-feeds-refresh" class="mini-btn">Fetch</button>
+            <input id="feeds-search" class="inline-search" type="search" placeholder="Filter stream..." />
+          </div>
+          <div id="custom-feed-row" class="input-row hidden">
+            <input id="custom-feed-input" type="url" placeholder="https://.../rss.xml or atom.xml" spellcheck="false" />
+            <button id="btn-custom-feed-go" class="mini-btn">Load XML</button>
+          </div>
+        </div>
+        <div id="feeds-body" class="scroll-area">
+          <div id="feeds-list" class="doc-list"></div>
+          <div id="feed-detail" class="notes-view hidden">
+            <div class="notes-header">
+              <button id="btn-feed-back" class="mini-btn">← stream</button>
+              <span id="feed-detail-title" class="notes-title"></span>
+              <button id="btn-feed-ext" class="mini-btn" title="Open original link">↗</button>
+            </div>
+            <div id="feed-detail-content" class="notes-content"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Bottom Telemetry & Agent Hook Status Bar -->
+      <footer id="telemetry-bar" class="telemetry-bar">
+        <div id="telemetry-metrics" class="telemetry-metrics" title="Click to refresh runtime telemetry">
+          heap_000001: -- · rpc_idle
+        </div>
+        <button id="agent-hook-pill" class="agent-pill" title="Coding agent hook status (click to clear)">
+          tsserver: idle
+        </button>
+      </footer>
+
+      <!-- Build Output Mask Overlay -->
+      <div id="boss-overlay" class="boss-overlay hidden" aria-hidden="true">
+        <div class="boss-header">
+          <span>OUTPUT · tsserver / vite (watch)</span>
+          <button id="btn-boss-resume" class="ghost-btn" title="Clear output">Clear</button>
+        </div>
+        <pre id="boss-log" class="boss-log"></pre>
+        <div class="boss-footer">
+          <span>tsserver: 0 errors, 0 warnings</span>
+          <span>incremental · utf-8</span>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

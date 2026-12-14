@@ -1,0 +1,42 @@
+{
+  "name": "moyu-mcp",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "description": "Doc Inspector: multi-host stealth reader & telemetry inspector for Antigravity, Trae, VS Code, Claude Code, Codex, and Kimi.",
+  "homepage": "https://github.com/dockersurface/moyu-mcp",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dockersurface/moyu-mcp.git"
+  },
+  "bin": {
+    "doc-inspector": "./dist/cli.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build:app": "vite build",
+    "build:server": "node scripts/build-server.mjs",
+    "build:vsix": "node scripts/pack-vsix.mjs",
+    "build": "node scripts/build-all.mjs",
+    "tui": "node dist/cli.js tui",
+    "web": "node dist/cli.js web",
+    "setup-editors": "node dist/cli.js setup",
+    "install-plugin": "node scripts/install-antigravity.mjs",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.server.json --noEmit",
+    "test:smoke": "node scripts/smoke-test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^1.7.5",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}
